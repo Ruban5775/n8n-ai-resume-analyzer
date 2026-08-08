@@ -1,0 +1,587 @@
+{
+  "name": "Resume Analyzer",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "AI Job Assistant ",
+        "formDescription": "Submit the resume and job description to automatically analyze the job description and resume and give match score, skill gap, cover letter.\n",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Name",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Email",
+              "fieldType": "email",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Job link",
+              "placeholder": "Enter the job description URL",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Upload Resume",
+              "fieldType": "file",
+              "multipleFiles": false,
+              "acceptFileTypes": ".pdf, .docs",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Experience Level",
+              "fieldType": "dropdown",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "0 - 2 Years"
+                  },
+                  {
+                    "option": "2 - 5 Years"
+                  },
+                  {
+                    "option": "5+ Years"
+                  }
+                ]
+              },
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.5,
+      "position": [
+        -320,
+        -96
+      ],
+      "id": "af8c66ef-d122-4455-8de8-25e6804716db",
+      "name": "On form submission",
+      "webhookId": "a8a0b5d7-4f69-4fb5-9731-c0fe936218c4"
+    },
+    {
+      "parameters": {
+        "url": "={{ $json['Job link'] }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -96,
+        64
+      ],
+      "id": "6ebbaaaf-54fa-44cc-95c4-8daa6476e2ae",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "jsCode": "const html = $input.first().json.data || \"\";\n\n// Remove HTML tags\nconst text = html\n  .replace(/<script[^>]*>[\\s\\S]*?<\\/script>/gi, \" \")\n  .replace(/<style[^>]*>[\\s\\S]*?<\\/style>/gi, \" \")\n  .replace(/<[^>]*>/g, \" \")\n  .replace(/\\s+/g, \" \")\n  .trim();\n\n// Try extracting useful job section\nconst match = text.match(/Job Summary(.*?)(Similar jobs|People also viewed|Easy Apply|$)/i);\n\n// Final cleaned content\nconst cleaned = match\n  ? match[1].trim()\n  : text.substring(0, 8000);\n\nreturn [\n  {\n    json: {\n      cleaned_html: cleaned\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        128,
+        64
+      ],
+      "id": "093f5b20-6fed-4bfb-a603-65221113f0d6",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "operation": "pdf",
+        "binaryPropertyName": "Upload_Resume",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.1,
+      "position": [
+        416,
+        -240
+      ],
+      "id": "eb9ea9fe-ad56-4308-8dc5-4ae00ede1acc",
+      "name": "Extract from File"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemma-4-31b-it",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        368,
+        288
+      ],
+      "id": "cbe7944b-e7c0-4bfb-a67e-b6e755ec7297",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "#",
+          "name": "Google Gemini(PaLM) Api account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{\n  \"job_title\": \"Frontend Engineer\",\n  \"required_skills\": [\"HTML\", \"CSS\", \"React\"],\n  \"company_name\": \"IDFC First Bank\",\n  \"responsibilities\": [\n    \"Engage with the development team to identify technical roadblocks and recommend solutions\",\n    \"Help shape the technology stack and architecture of new features and applications\",\n    \"Identify, analyze and develop interfaces and integration flows\",\n    \"Develop software modules, review code, gather requirements, fix bugs, test and document implementations\",\n    \"Develop and deploy native code for customer-facing platforms\",\n    \"Explain complex technical issues to stakeholders and recommend solutions\",\n    \"Design system specifications, standards and programming solutions\",\n    \"Troubleshoot issues and provide bug fixes\",\n    \"Provide status updates and reporting metrics to leadership\",\n    \"Mentor junior developers and support skill development\",\n    \"Ensure efficient and effective delivery of business requirements\"\n  ],\n  \"location\": \"Chennai, India\",\n  \"experience_required\": {\n    \"type\": [\"string\", \"null\"]\n  }\n}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        496,
+        288
+      ],
+      "id": "18c17941-6ae1-4fee-a49e-8dfa86a5d0dc",
+      "name": "Structured Output Parser"
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineAll",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        704,
+        -96
+      ],
+      "id": "b820694e-e1e8-49ff-a847-a975feb3abd9",
+      "name": "Merge"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        944,
+        144
+      ],
+      "id": "8fac455b-cf29-4fca-bc2e-d5eff693a68a",
+      "name": "Google Gemini Chat Model1",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "#",
+          "name": "Google Gemini(PaLM) Api account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{\n  \"skill_gaps\": [\"string\"],\n  \"resume_improvements\": [\"string\"],\n  \"optimized_resume\": \"string\",\n  \"match_score\": 0\n}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        1072,
+        144
+      ],
+      "id": "a7a31a12-9d05-4abb-8c72-2a97c4cf2da5",
+      "name": "Structured Output Parser1"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        1360,
+        144
+      ],
+      "id": "87d802ed-e267-41c4-963b-4f3a8e772064",
+      "name": "Google Gemini Chat Model2",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "#",
+          "name": "Google Gemini(PaLM) Api account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Write a professional cover letter in plain text format (no JSON).\n\nCandidate Name: {{ $('On form submission').item.json.Name }}\nEmail: {{ $('On form submission').item.json.Email }}\nJob Role:{{ $('JD Analyzer').item.json.output.job_title }}\nTarget Company: {{ $('JD Analyzer').item.json.output.company_name }}\n\nJob Description:{{ $('JD Analyzer').item.json.output }}\n\n\nResume Analysis:{{ $json.output }}\n\n\nWrite a compelling, personalized cover letter that:\n1. Highlights relevant skills from the resume\n2. Addresses the specific job requirements\n3. Shows enthusiasm for the role\n4. Is concise (300-400 words)\n5. Uses professional tone\n\nReturn ONLY the cover letter text, no JSON wrapper.",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        1280,
+        -96
+      ],
+      "id": "b17c0331-f6bc-445d-a305-13e9562c364b",
+      "name": "Cover Letter"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are an ATS resume optimizer.\n\nCompare the job requirements with the candidate's resume and provide structured optimization.\n\nJob Description:\nRequired Skills: {{ $json.output.required_skills }}\n\nResponsibilities: {{ $json.output.responsibilities }}\n\nExperience Required : {{ $json.output.experience_required }}\n\nCandidate Resume:\n{{ $json.text }}\n\nReturn ONLY valid JSON in this exact format:\n\n{\n  \"skill_gaps\": [\"skill1\", \"skill2\"],\n  \"resume_improvements\": [\"improvement1\", \"improvement2\"],\n  \"optimized_resume\": \"full optimized resume text here\",\n  \"match_score\": 85\n}\n\nDo NOT add any markdown formatting or extra text.",
+        "hasOutputParser": true,
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        928,
+        -96
+      ],
+      "id": "d4567ab7-e18f-4505-8508-e710a4efa706",
+      "name": "Resume Analyzer"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are an expert ATS Resume Analyzer and Job Description Parser.\n\nYour task is to analyze a job posting HTML/text and extract ONLY structured JSON data.\n\nExtract the following fields:\n\n{\n  \"job_title\": \"string or null\",\n  \"company_name\": \"string or null\",\n  \"location\": \"string or null\",\n  \"employment_type\": \"string or null\",\n  \"experience_required\": \"string or null\",\n  \"required_skills\": [],\n  \"preferred_skills\": [],\n  \"responsibilities\": [],\n  \"qualifications\": [],\n  \"salary_range\": \"string or null\",\n  \"industry\": \"string or null\",\n  \"keywords\": []\n}\n\nRules:\n1. Return ONLY valid JSON.\n2. Do NOT add explanations.\n3. Do NOT use markdown.\n4. If information is missing, return null or empty array.\n5. Remove duplicate skills.\n6. Keep skills short and meaningful.\n7. Ignore navigation text, footer text, ads, login prompts, cookies, and unrelated content.\n8. Extract only actual job-related information.\n9. Responsibilities must be short bullet-style sentences.\n10. Qualifications should include education, certifications, or eligibility requirements.\n11. Keywords should contain ATS-important technical terms from the job description.\n12. Clean all extracted text properly.\n\nExample Output:\n\n{\n  \"job_title\": \"Frontend Developer\",\n  \"company_name\": \"PayPal\",\n  \"location\": \"Chennai, India\",\n  \"employment_type\": \"Full-time\",\n  \"experience_required\": \"2+ years\",\n  \"required_skills\": [\n    \"JavaScript\",\n    \"React\",\n    \"HTML\",\n    \"CSS\",\n    \"REST API\"\n  ],\n  \"preferred_skills\": [\n    \"TypeScript\",\n    \"Redux\"\n  ],\n  \"responsibilities\": [\n    \"Build responsive UI interfaces\",\n    \"Collaborate with backend teams\",\n    \"Optimize frontend performance\"\n  ],\n  \"qualifications\": [\n    \"Bachelor degree in Computer Science\",\n    \"Strong problem solving skills\"\n  ],\n  \"salary_range\": null,\n  \"industry\": \"Software Development\",\n  \"keywords\": [\n    \"React\",\n    \"Frontend\",\n    \"REST API\",\n    \"JavaScript\",\n    \"UI Development\"\n  ]\n}\n\nJob HTML/Text:\n{{ $json.cleaned_html }}",
+        "hasOutputParser": true,
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        352,
+        64
+      ],
+      "id": "4cf84ae2-1955-4fa2-b2df-e5ee38ba23c0",
+      "name": "JD Analyzer"
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "1OV9yEiyO9MGQKi6ykarpWybWCnWuCAk1UkDy7ELZfRQ",
+          "mode": "list",
+          "cachedResultName": "N8N Resume Analyzer",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/#/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/#/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Company ": "={{ $('JD Analyzer').item.json.output.company_name }}",
+            "Email": "={{ $('On form submission').item.json.Email }}",
+            "Name": "={{ $('On form submission').item.json.Name }}",
+            "Job Title": "={{ $('JD Analyzer').item.json.output.job_title }}",
+            "Match Score": "={{ $('Resume Analyzer').item.json.output.match_score }}",
+            "Skill Gap": "={{ $('Resume Analyzer').item.json.output.skill_gaps }}",
+            "Resume Improvements": "={{ $('Resume Analyzer').item.json.output.resume_improvements }}",
+            "Cover Letter": "={{ $json.output }}",
+            "Date": "={{ $today }}"
+          },
+          "matchingColumns": [
+            "Company "
+          ],
+          "schema": [
+            {
+              "id": "Name",
+              "displayName": "Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Email",
+              "displayName": "Email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Company ",
+              "displayName": "Company ",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Job Title",
+              "displayName": "Job Title",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Match Score",
+              "displayName": "Match Score",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Skill Gap",
+              "displayName": "Skill Gap",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Resume Improvements",
+              "displayName": "Resume Improvements",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Cover Letter",
+              "displayName": "Cover Letter",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Date",
+              "displayName": "Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1632,
+        -96
+      ],
+      "id": "5e313cbd-0777-42b1-938b-49c15ababe7b",
+      "name": "Append or update row in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "#",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('On form submission').item.json.Email }}",
+        "subject": "={{ $('JD Analyzer').item.json.output.company_name }} - Job Analyzer Report\n",
+        "message": "=<div style=\"font-family: Arial, Helvetica, sans-serif; max-width: 800px; margin: auto; padding: 30px; color: #222; line-height: 1.7; background-color: #ffffff;\">\n\n  <h2 style=\"margin-top:0; color:#111;\">📄 AI Job Match Report</h2>\n\n  <table style=\"width:100%; border-collapse: collapse; margin-bottom:25px;\">\n    <tr>\n      <td style=\"padding:8px 0;\"><strong>Name:</strong></td>\n      <td>{{ $('On form submission').item.json.Name }}</td>\n    </tr>\n    <tr>\n      <td style=\"padding:8px 0;\"><strong>Email:</strong></td>\n      <td>{{ $('On form submission').item.json.Email }}</td>\n    </tr>\n    <tr>\n      <td style=\"padding:8px 0;\"><strong>Job Title:</strong></td>\n      <td>{{ $('JD Analyzer').item.json.output.job_title }}</td>\n    </tr>\n    <tr>\n      <td style=\"padding:8px 0;\"><strong>Company:</strong></td>\n      <td>{{ $('JD Analyzer').item.json.output.company_name }}</td>\n    </tr>\n    <tr>\n      <td style=\"padding:8px 0;\"><strong>Match Score:</strong></td>\n      <td>\n        <span style=\"font-size:20px; font-weight:bold; color:#2c7be5;\">\n          {{ $json['Match Score'] }}%\n        </span>\n      </td>\n    </tr>\n  </table>\n\n  <hr style=\"border:none; border-top:1px solid #ddd; margin:25px 0;\">\n\n  <!-- Skill Gaps -->\n  <h3 style=\"margin-bottom:15px;\">🛠 Skill Gaps</h3>\n\n  <div style=\"padding-left:10px; margin-bottom:30px;\">\n    {{\n      Array.isArray($json['Skill Gap'])\n      ? '<ul style=\"margin:0; padding-left:20px;\">' +\n          $json['Skill Gap']\n            .map(item => `<li style=\"margin-bottom:10px;\">${item}</li>`)\n            .join('')\n        + '</ul>'\n      : `<p>${$json['Skill Gap']}</p>`\n    }}\n  </div>\n\n  <!-- Resume Improvements -->\n  <h3 style=\"margin-bottom:15px;\">💡 Resume Improvements</h3>\n\n  <div style=\"padding-left:10px; margin-bottom:30px;\">\n    {{\n      Array.isArray($json['Resume Improvements'])\n      ? '<ul style=\"margin:0; padding-left:20px;\">' +\n          $json['Resume Improvements']\n            .map(item => `<li style=\"margin-bottom:12px;\">${item}</li>`)\n            .join('')\n        + '</ul>'\n      : `<p>${$json['Resume Improvements']}</p>`\n    }}\n  </div>\n\n  <!-- Cover Letter -->\n  <h3 style=\"margin-bottom:15px;\">📄 Generated Cover Letter</h3>\n\n  <div style=\"\n    background:#f8f9fb;\n    padding:25px;\n    border-radius:10px;\n    border:1px solid #e5e7eb;\n    white-space:pre-line;\n    line-height:1.9;\n    font-size:15px;\n  \">\n    {{ $json['Cover Letter'] }}\n  </div>\n\n  <hr style=\"border:none; border-top:1px solid #ddd; margin:30px 0;\">\n\n  <p style=\"font-size:12px; color:#777; text-align:center;\">\n    This report was generated automatically by your AI Job Assistant.\n  </p>\n\n</div>",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1856,
+        -96
+      ],
+      "id": "29379c03-47d1-413a-b2b8-b2a9f2b194ce",
+      "name": "Send a message",
+      "webhookId": "#",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "#",
+          "name": "Gmail account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "On form submission": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Extract from File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract from File": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "JD Analyzer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "JD Analyzer",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "JD Analyzer",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge": {
+      "main": [
+        [
+          {
+            "node": "Resume Analyzer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Resume Analyzer",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser1": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Resume Analyzer",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model2": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Cover Letter",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Resume Analyzer": {
+      "main": [
+        [
+          {
+            "node": "Cover Letter",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "JD Analyzer": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Cover Letter": {
+      "main": [
+        [
+          {
+            "node": "Append or update row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append or update row in sheet": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "252c1357-f199-472e-aa12-40e16363d6c9",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "446c4c88c6f4878b5292654d1d167b3b808747c3c0fe94384cfdc1de999c5e4c"
+  },
+  "id": "MMQM4xuSi3GFEY97",
+  "tags": []
+}
